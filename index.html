@@ -1,0 +1,301 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Chip secrets playground</title>
+<meta name="description" content="Seven playable cartoon simulations showing how one tiny ESP32-C3 chip shares its work: turns, priority, mutex, semaphores and message buffers.">
+<meta property="og:title" content="Chip secrets playground">
+<meta property="og:description" content="Seven everyday messes, yours to break and fix.">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect x='2' y='4' width='28' height='24' rx='7' fill='%231d1433'/%3E%3Ccircle cx='11' cy='16' r='3.5' fill='%237cf5d0'/%3E%3Ccircle cx='21' cy='16' r='3.5' fill='%237cf5d0'/%3E%3C/svg%3E">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;700&display=swap">
+<style>
+:root{color-scheme:light dark;--ink:light-dark(#1d1433,#fff4e0);--bg:light-dark(#ffd23f,#3a2a00);--card:light-dark(#fffaf0,#1d1730);--btn:light-dark(#1d1433,#ffd23f);--btnt:light-dark(#fff,#1d1433);--line:light-dark(#1d1433,#8d80b5)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}html{scroll-padding-top:64px;scroll-behavior:smooth}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Poppins,system-ui,sans-serif;overflow-x:clip}
+h1,h2{line-height:1.05;margin:0;letter-spacing:-.02em;text-wrap:balance}h1{font-size:clamp(34px,5.4vw,52px)}h2{font-size:clamp(32px,4.4vw,46px)}
+p{margin:0;max-width:62ch}img{max-width:100%;display:block}a{color:inherit}
+.band{padding:clamp(28px,4vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+:focus-visible{outline:3px solid var(--ink);outline-offset:3px}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+<style>
+.top .in{display:grid;gap:clamp(18px,2.6vw,32px)}.top p{font-size:17px;margin-top:12px}
+.wall{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:12px;list-style:none;margin:0;padding:0}
+.wall a{display:block;text-decoration:none;font-weight:700;line-height:1.25}
+.wall svg{display:block;width:100%;aspect-ratio:300/340;background:#1d1433;border:3px solid #1d1433;border-radius:14px;margin-bottom:8px;transition:transform .2s}
+.wall small{display:block;font-size:14px;font-weight:500}
+.wall a:hover svg{transform:translateY(-6px)}
+@media(max-width:820px){.wall{display:flex;overflow-x:auto;scroll-snap-type:x proximity;margin-inline:calc(-1*max(5vw,16px));padding:8px max(5vw,16px)}.wall li{flex:0 0 168px;scroll-snap-align:center}}
+nav{position:sticky;top:0;z-index:5;background:#1d1433;color:#fff}
+nav div{display:flex;gap:4px;overflow-x:auto;max-width:1240px;margin:auto}nav{padding:0 calc(max(5vw,16px) - 14px)}
+nav a{flex:none;padding:10px 14px;min-height:44px;text-decoration:none;font-weight:500}nav a:hover{text-decoration:underline}nav a:focus-visible{outline-color:#ffd23f;outline-offset:-4px}
+</style>
+<header class="band top"><div class="in">
+<div><h1>Chip secrets playground</h1><p>Seven everyday messes from the Shorts, now yours to break and fix. Pick a scene, press the buttons, and watch how one tiny chip handles it.</p></div>
+<ul class="wall">
+<li><a href="#turns"><svg id="h-turns" viewBox="0 0 300 340" role="img" aria-label="Three robot siblings around one game controller"></svg>Turns<small>Round-robin</small></a></li>
+<li><a href="#priority"><svg id="h-priority" viewBox="0 0 300 340" role="img" aria-label="Robot on a bike with an ambulance behind"></svg>Ambulance<small>Priority</small></a></li>
+<li><a href="#marker"><svg id="h-marker" viewBox="0 0 300 340" role="img" aria-label="Two robots fighting over one marker"></svg>Marker<small>Mutex</small></a></li>
+<li><a href="#door"><svg id="h-door" viewBox="0 0 300 340" role="img" aria-label="Robot ringing a bathroom doorbell"></svg>Door<small>Binary semaphore</small></a></li>
+<li><a href="#parking"><svg id="h-parking" viewBox="0 0 300 340" role="img" aria-label="Three cars side by side"></svg>Parking<small>Counting semaphore</small></a></li>
+<li><a href="#parcel"><svg id="h-parcel" viewBox="0 0 300 340" role="img" aria-label="Tiny gift crushed by a giant label"></svg>Parcels<small>Message buffer</small></a></li>
+<li><a href="#tower"><svg id="h-tower" viewBox="0 0 300 340" role="img" aria-label="Telecom tower at night"></svg>Tower<small>All six</small></a></li>
+</ul></div></header>
+<nav aria-label="Simulations"><div><a href="#turns">Round-robin</a><a href="#priority">Priority</a><a href="#marker">Mutex</a><a href="#door">Binary semaphore</a><a href="#parking">Counting semaphore</a><a href="#parcel">Message buffer</a><a href="#tower">All six</a></div></nav>
+<style>
+.sim .tag{display:table;margin-bottom:14px;padding:7px 16px;border-radius:999px;background:var(--btn);color:var(--btnt);font-weight:700;font-size:17px;line-height:1.3}
+.sim h2+p{font-size:17px;margin-top:10px}
+.lab{display:grid;grid-template-columns:minmax(0,1.55fr) minmax(0,1fr);gap:clamp(16px,2.4vw,32px);margin-top:22px;align-items:start}
+@media(max-width:860px){.lab{grid-template-columns:minmax(0,1fr)}}
+.stage{display:block;width:100%;aspect-ratio:600/420;border:3px solid #1d1433;border-radius:20px;background:#1d1433}
+.wall text,.stage text{font-family:Poppins,system-ui,sans-serif;font-weight:700}.stage .m{font-family:ui-monospace,Menlo,Consolas,monospace}
+.side{display:grid;gap:16px}
+.row{display:flex;flex-wrap:wrap;gap:10px}
+button{font:700 16px/1.2 Poppins,system-ui,sans-serif;min-height:46px;padding:10px 16px;border:0;border-radius:12px;background:var(--btn);color:var(--btnt);cursor:pointer}
+button:active{transform:translateY(2px)}button.b{background:var(--card);color:var(--ink);box-shadow:inset 0 0 0 2px var(--line)}button:disabled{opacity:.45;cursor:default}
+label{display:block;font-weight:500}label output{font-weight:700}
+input[type=range]{width:100%;height:44px;margin:0;accent-color:var(--ink);display:block}
+input[type=text]{font:16px Poppins,system-ui,sans-serif;width:100%;min-height:46px;padding:8px 12px;border:2px solid var(--line);border-radius:12px;background:var(--card);color:var(--ink);margin-top:4px}
+.sw{display:flex;gap:12px;align-items:center;min-height:44px;cursor:pointer}
+.sw input{appearance:none;flex:none;width:56px;height:32px;border-radius:16px;background:light-dark(#8b839c,#5a4f78);margin:0;position:relative;cursor:pointer}
+.sw input::after{content:"";position:absolute;left:4px;top:4px;width:24px;height:24px;border-radius:50%;background:#fff;transition:left .15s}
+.sw input:checked{background:light-dark(#177a4c,#2fae74)}.sw input:checked::after{left:28px}
+.nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px;margin:0}.nums div{display:flex;flex-direction:column;justify-content:space-between;border-top:3px solid var(--line);padding-top:6px}
+.nums dt{font-size:14px;line-height:1.3}.nums dd{margin:0;font-size:30px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums}
+.say{font-weight:700;min-height:3.1em;margin-top:12px}
+.chip{background:var(--card);border-radius:16px;padding:14px 16px;font-size:15px}.chip p+p,.chip pre{margin-top:8px}
+pre{margin:0;overflow-x:auto;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace}
+#turns{background:light-dark(#cdb8f7,#35215c)}#priority{background:light-dark(#a6dcf6,#103a54)}#marker{background:light-dark(#ffb68c,#5a2611)}#door{background:light-dark(#ffabb8,#58202f)}#parking{background:light-dark(#b9e38f,#24420f)}#parcel{background:light-dark(#93d6ba,#124535)}
+#tower,footer{--ink:#fff4e0;--card:#2c2a68;--btn:#ffd23f;--btnt:#1d1433;--line:#8f8be0;background:#17163f;color:var(--ink)}
+.six{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}.six li{padding:8px 12px;border-radius:10px;background:var(--card);font-weight:500;transition:background .5s,color .5s}.six li.on{background:#ffd23f;color:#1d1433;transition:none}
+footer{border-top:2px solid #3b3a7d}
+</style>
+<main>
+<section class="band sim" id="turns"><div class="in"><p class="tag">Round-robin scheduling</p><h2>3 siblings, 1 controller</h2><p>Everybody gets a short turn, then the timer rings. Swap fast enough and it looks like all three play at once.</p>
+<div class="lab"><div><svg class="stage" id="s-turns" viewBox="0 0 600 420" role="img" aria-label="Three robots passing one controller"></svg><p class="say" id="y-turns"></p></div>
+<div class="side"><label for="t-speed">Swaps per second: <output id="t-out">2</output><input type="range" id="t-speed" min="1" max="60" value="2"></label>
+<label class="sw"><input type="checkbox" id="t-nap">Green sibling takes a nap</label>
+<div class="row"><button id="t-pause">Pause</button><button class="b" id="t-reset">Start over</button></div>
+<dl class="nums"><div><dt>Red play time</dt><dd id="t-0">0</dd></div><div><dt>Green play time</dt><dd id="t-1">0</dd></div><div><dt>Yellow play time</dt><dd id="t-2">0</dd></div></dl>
+<div class="chip"><p><b>In the chip: round-robin.</b> The controller is the CPU, siblings are tasks with equal priority. ESP-IDF rings its timer every 10 ms by default, 100 times a second.</p><p>At each swap the ESP32-C3 saves 32 values, so a task returns exactly where it stopped.</p><pre>xTaskCreate(play, "red",   2048, NULL, 5, NULL);
+xTaskCreate(play, "green", 2048, NULL, 5, NULL);</pre></div></div></div></div></section>
+
+<section class="band sim" id="priority"><div class="in"><p class="tag">Priority scheduling</p><h2>Last to arrive, first to finish</h2><p>One lane, so one vehicle moves at a time. Send the ambulance while the bike is halfway.</p>
+<div class="lab"><div><svg class="stage" id="s-priority" viewBox="0 0 600 420" role="img" aria-label="A single road shared by a bike, a bus and an ambulance"></svg><p class="say" id="y-priority" aria-live="polite"></p></div>
+<div class="side"><div class="row"><button id="p-amb">Send ambulance</button><button class="b" id="p-bus">Send bus</button></div>
+<label class="sw"><input type="checkbox" id="p-rule" checked>Urgent goes first</label>
+<dl class="nums"><div><dt>Ambulance waited</dt><dd id="p-w">–</dd></div><div><dt>Bike bookmark</dt><dd id="p-b">–</dd></div><div><dt>On the road</dt><dd id="p-r" style="font-size:20px">Bike</dd></div></dl>
+<div class="chip"><p><b>In the chip: pre-emptive priority.</b> The road is the CPU. A higher number takes over immediately, and the paused task keeps its bookmark (register <code>mepc</code>).</p><p>Switch the rule off to see first come, first served. The ambulance waits behind a bicycle.</p><pre>xTaskCreate(bike,      "bike", 2048, NULL, 1, NULL);
+xTaskCreate(ambulance, "amb",  2048, NULL, 5, NULL);</pre></div></div></div></div></section>
+
+<section class="band sim" id="marker"><div class="in"><p class="tag">Mutex + task notification</p><h2>Two writers, zero words</h2><p>Chef writes the temperature. Waiter writes the verdict. Take away the single marker rule and they write over each other.</p>
+<div class="lab"><div><svg class="stage" id="s-marker" viewBox="0 0 600 420" role="img" aria-label="Chef robot and waiter robot sharing a blackboard"></svg><p class="say" id="y-marker"></p></div>
+<div class="side"><label class="sw"><input type="checkbox" id="m-one" checked>Only one marker</label>
+<label for="m-temp">Room temperature: <output id="m-out">28.0 °C</output><input type="range" id="m-temp" min="10" max="40" step="0.5" value="28"></label>
+<dl class="nums"><div><dt>Boards written</dt><dd id="m-n">0</dd></div><div><dt>Readable</dt><dd id="m-ok">0</dd></div><div><dt>Garbled</dt><dd id="m-bad">0</dd></div></dl>
+<div class="chip"><p><b>In the chip: mutex and task notification.</b> The marker is a mutex: no marker, no writing. The bell is a notification, so the waiter sleeps until there is news.</p><p>Without the mutex both tasks move the same screen cursor, and their letters mix.</p><pre>xSemaphoreTake(marker, portMAX_DELAY);
+write_line(1, "Temp: 28.0 C");
+xSemaphoreGive(marker);
+xTaskNotifyGive(waiter);</pre></div></div></div></div></section>
+
+<section class="band sim" id="door"><div class="in"><p class="tag">Binary semaphore + mutex</p><h2>10 rings, only 1 counts</h2><p>Someone is inside. Ring as much as you like: the bell remembers “somebody rang”, never how many times.</p>
+<div class="lab"><div><svg class="stage" id="s-door" viewBox="0 0 600 420" role="img" aria-label="A bathroom door with a bell, a key hook and two robots waiting"></svg><p class="say" id="y-door" aria-live="polite"></p></div>
+<div class="side"><div class="row"><button id="d-ring">Ring once</button><button id="d-ten">Ring 10 times</button><button class="b" id="d-b">Green tries the door</button></div>
+<dl class="nums"><div><dt>Rings pressed</dt><dd id="d-n">0</dd></div><div><dt>Rings counted</dt><dd id="d-c">0</dd></div><div><dt>Bell memory</dt><dd id="d-f">0</dd></div></dl>
+<div class="chip"><p><b>In the chip: binary semaphore and mutex.</b> The bell holds 0 or 1, so extra rings vanish. The key belongs to whoever took it, and only they give it back.</p><p>Blue waits for the bell. Green asks with zero patience, so a missing key means refused, not queued.</p><pre>xSemaphoreGiveFromISR(bell, NULL);
+if (xSemaphoreTake(key, 0) != pdTRUE)
+    refuse();</pre></div></div></div></div></section>
+
+<section class="band sim" id="parking"><div class="in"><p class="tag">Counting semaphore</p><h2>3 cars, 2 spots, zero fights</h2><p>One number runs the whole lot. Then try two cars at the same instant, with the number left unprotected.</p>
+<div class="lab"><div><svg class="stage" id="s-parking" viewBox="0 0 600 420" role="img" aria-label="A parking lot with a sign counting free spots"></svg><p class="say" id="y-parking" aria-live="polite"></p></div>
+<div class="side"><div class="row"><button id="k-in">Car arrives</button><button class="b" id="k-out">Car leaves</button><button id="k-two">2 cars, same instant</button></div>
+<label class="sw"><input type="checkbox" id="k-safe">Protect the number</label>
+<label for="k-cap">Parking spots: <output id="k-o">2</output><input type="range" id="k-cap" min="1" max="4" value="2"></label>
+<dl class="nums"><div><dt>Sign says free</dt><dd id="k-n">1</dd></div><div><dt>Really free</dt><dd id="k-r">1</dd></div><div><dt>Refused</dt><dd id="k-x">0</dd></div></dl>
+<div class="chip"><p><b>In the chip: counting semaphore.</b> Each running job holds one permit. In the lab version, spots are generator power and cars are pumps.</p><p>Changing a number takes three steps: read, subtract, write. FreeRTOS blocks interruptions between them, so real semaphores never crash like this one can.</p><pre>spots = xSemaphoreCreateCounting(2, 2);
+xSemaphoreTake(spots, 0);   // one spot fewer
+xSemaphoreGive(spots);      // one spot more</pre></div></div></div></div></section>
+
+<section class="band sim" id="parcel"><div class="in"><p class="tag">Message buffer</p><h2>Send 1 byte, pay for 5</h2><p>Every parcel carries a 4-byte label saying how long it is. The shelf below holds 50 bytes. Fill it.</p>
+<div class="lab"><div><svg class="stage" id="s-parcel" viewBox="0 0 600 420" role="img" aria-label="A 50-byte shelf filling with labelled messages"></svg><p class="say" id="y-parcel" aria-live="polite"></p></div>
+<div class="side"><label for="b-txt">Your message<input type="text" id="b-txt" maxlength="20" value="HELLO" autocomplete="off"></label>
+<div class="row"><button id="b-send">Send message</button><button id="b-one">Send 1 byte</button><button class="b" id="b-get">Receive one</button></div>
+<dl class="nums"><div><dt>Shelf used</dt><dd id="b-u">0</dd></div><div><dt>Your data</dt><dd id="b-d">0</dd></div><div><dt>Labels</dt><dd id="b-l">0</dd></div></dl>
+<div class="chip"><p><b>In the chip: message buffer.</b> First in, first out. The label is a <code>size_t</code>, which is 4 bytes on this 32-bit chip. An empty shelf puts the receiver to sleep.</p><p>One long message wastes less than ten tiny ones.</p><pre>buf = xMessageBufferCreate(50);
+xMessageBufferSend(buf, "A", 1, 0);  // costs 5</pre></div></div></div></div></section>
+
+<section class="band sim" id="tower"><div class="in"><p class="tag">All six together</p><h2>Nobody works here. It never stops.</h2><p>A telecom shelter at night, run by one core. All six tricks work together, slowed down enough to see.</p>
+<div class="lab"><div><svg class="stage" id="s-tower" viewBox="0 0 600 420" role="img" aria-label="A telecom tower at night with four jobs sharing one core"></svg><p class="say" id="y-tower" aria-live="polite"></p></div>
+<div class="side"><div class="row"><button id="w-heat">Heat alarm</button><button class="b" id="w-pause">Pause</button></div>
+<label for="w-speed">Speed: <output id="w-out">1×</output><input type="range" id="w-speed" min="0.25" max="4" step="0.25" value="1"></label>
+<ul class="six" id="w-six"><li>Turns</li><li>Priority</li><li>Bell</li><li>Key</li><li>Limited spots</li><li>Parcels</li></ul>
+<div class="chip"><p><b>In the chip: all of it, on 1 core at 160 MHz.</b> The core never does two things. It switches so fast that you cannot tell.</p><p>Press the heat alarm three times quickly: only two fans have power, so the third is refused.</p></div></div></div></div></section>
+</main>
+<footer class="band"><div class="in"><p>These are story models of FreeRTOS on the ESP32-C3, slowed down so eyes can follow. Timings on screen are for watching, not for measuring a real chip.</p></div></footer>
+<script>
+{
+const $=i=>document.getElementById(i),I='#1d1433',calm=matchMedia('(prefers-reduced-motion:reduce)').matches;
+const R='#ff6b4a',G='#2fb58a',Y='#ffc533',B='#3f8fe0',C='#fff0d6';
+const put=(i,v)=>{const e=$(i);v=String(v);if(e.textContent!==v)e.textContent=v};
+const cl=(v,a=0,b=1)=>Math.max(a,Math.min(b,v)),esc=s=>String(s).replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
+const box=(x,y,w,h,f,r=10,s=4,o=1)=>`<rect x="${x}" y="${y}" width="${Math.max(0,w)}" height="${h}" rx="${r}" fill="${f}" opacity="${o}"${s?` stroke="${I}" stroke-width="${s}"`:''}/>`;
+const cir=(x,y,r,f,s=4,o=1)=>`<circle cx="${x}" cy="${y}" r="${r}" fill="${f}" opacity="${o}"${s?` stroke="${I}" stroke-width="${s}"`:''}/>`;
+const txt=(s,x,y,z=26,f=I,a='middle',k='')=>`<text x="${x}" y="${y}" font-size="${z}" fill="${f}" text-anchor="${a}" class="${k}">${esc(s)}</text>`;
+const path=(d,f='none',s=I,w=5)=>`<path d="${d}" fill="${f}" stroke="${s}" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round"/>`;
+const at=(x,y,s,h,e='')=>`<g transform="translate(${x} ${y}) scale(${s}) ${e}">${h}</g>`;
+const eyes={ok:cir(-16,-111,7,'#7cf5d0',0)+cir(16,-111,7,'#7cf5d0',0),happy:path('M-25-107q9-13 18 0M7-107q9-13 18 0','none','#7cf5d0',5),sad:path('M-24-114l16-6M24-114l-16-6','none','#7cf5d0',4)+cir(-16,-106,5,'#7cf5d0',0)+cir(16,-106,5,'#7cf5d0',0)+path('M-8-92q8-7 16 0','none','#7cf5d0',4),angry:path('M-26-118l18 10M26-118l-18 10','none','#ff7d61',7),sleep:path('M-25-110h17M8-110h17','none','#7cf5d0',5),wow:cir(-16,-113,9,'#7cf5d0',0)+cir(16,-113,9,'#7cf5d0',0)+cir(0,-95,4,'#7cf5d0',0)};
+const bot=(x,y,s,m='ok',col=B,o={})=>at(x,y,s,`<ellipse cy="2" rx="46" ry="8" fill="${I}" opacity=".22"/>`+path('M-13-26V-4M13-26V-4','none',I,9)+path('M-20-3h12M8-3h12','none',R,9)
++path(o.up?'M-26-58L-54-86M26-58L54-86':'M-26-58L-46-38M26-58L46-38','none',I,15)+path(o.up?'M-26-58L-54-86M26-58L54-86':'M-26-58L-46-38M26-58L46-38','none',col,8)
++box(-27,-74,54,50,col,12)+path('M0-150V-168')+cir(0,-172,7,col,4)+box(-52,-152,104,80,C,20,5)+box(-39,-140,78,56,'#1f2a44',12,0)+eyes[m]
++(o.hat?path('M-34-150c-26-8-18-42 8-36c6-24 46-24 52 0c26-6 34 28 8 36z','#fff',I,5):'')+(o.tie?path('M0-64l-14-8v16zM0-64l14-8v16z',R,I,3):''));
+const zz=(x,y,t)=>[0,1,2].map(i=>{const k=(t*.5+i/3)%1;return `<text x="${x+k*26}" y="${y-k*46}" font-size="${20+k*14}" fill="#fff" stroke="${I}" stroke-width="5" paint-order="stroke" opacity="${1-k}">z</text>`}).join('');
+const bubble=(x,y,s,w)=>box(x-w/2,y-34,w,48,'#fff',14)+txt(s,x,y,24);
+const tree=(x,y,s=1)=>at(x,y,s,box(-7,-30,14,32,'#8a5636',3)+cir(0,-60,34,'#3f9450')+cir(-10,-68,14,'#5bb466',0));
+// time strip: last n seconds of who had the CPU
+const strip=(h,now,y,n,cols)=>box(20,y,560,26,'#fff',8,4)+h.map(e=>{const a=cl(1-(now-e.a)/n),b=cl(1-(now-(e.b??now))/n);return b>a?`<rect x="${24+a*552}" y="${y+4}" width="${(b-a)*552+.6}" height="18" fill="${cols[e.k]}"/>`:''}).join('');
+const log=(s,k)=>{const h=s.h,l=h[h.length-1];if(l&&l.b==null){if(l.k===k)return;l.b=s.t}if(k!=null)h.push({k,a:s.t});while(h.length>400||(h[0]&&h[0].b!=null&&s.t-h[0].b>12))h.shift()};
+const say=(i,s)=>put('y-'+i,s),on=(i,f)=>$(i).addEventListener('click',f),inp=(i,f)=>{$(i).addEventListener('input',f)};
+const sims={};
+
+/* turns */
+{const s={t:0,h:[],w:0,a:0,play:[0,0,0],glow:[0,0,0],run:!calm},cols=[R,G,Y],sp=$('t-speed'),nap=$('t-nap');
+const next=()=>{do s.w=(s.w+1)%3;while(nap.checked&&s.w===1)};
+const word=()=>{const v=+sp.value;say('turns',!s.run?'Paused. Only one sibling holds the controller.':v<8?'Slow swaps. You can see everyone waiting.':v<25?'Faster. The waiting gets hard to notice.':'Now it looks like everybody plays at once. Still one controller.')};
+on('t-pause',()=>{s.run=!s.run;put('t-pause',s.run?'Pause':'Play');word()});on('t-reset',()=>{s.play=[0,0,0];s.h=[];s.a=0;s.w=0});
+inp('t-speed',()=>{put('t-out',sp.value);word()});nap.addEventListener('input',()=>{if(nap.checked&&s.w===1)next()});
+put('t-pause',s.run?'Pause':'Play');word();
+sims.turns={step(dt){if(!s.run)return;const T=1/sp.value;let left=dt;while(left>1e-6){const d=Math.min(left,T-s.a);log(s,s.w);s.t+=d;s.a+=d;left-=d;s.play[s.w]+=d;for(let i=0;i<3;i++)s.glow[i]=i===s.w?1:s.glow[i]*Math.exp(-d/.16);if(s.a>=T-1e-6){s.a=0;next()}}},
+draw(){s.play.forEach((p,i)=>put('t-'+i,p.toFixed(1)+' s'));const fast=+sp.value>8;
+return box(0,0,600,420,'#7a4fc9',0,0)+box(0,290,600,130,'#5b3799',0,0)+[0,1,2].map(i=>{const x=110+i*190,g=s.glow[i],sl=nap.checked&&i===1;
+return `<ellipse cx="${x}" cy="318" rx="84" ry="16" fill="#ffd23f" opacity="${g*.8}"/>`+bot(x,312-(fast?0:g*10),1.15,sl?'sleep':g>.3?'happy':'sad',cols[i],{up:!sl&&g>.5})+(sl?zz(x+50,130,s.t):'')}).join('')
++[0,1,2].map(i=>{const o=fast?s.glow[i]:+(i===s.w);return o<.05?'':`<g opacity="${o}">`+at(110+i*190,68,1,box(-52,-26,104,52,'#fff',24)+path('M-32-10v20M-42 0h20','none',I,7)+cir(24,8,8,R,3)+cir(38,-8,8,B,3))+'</g>'}).join('')
++(fast?'':box(60+s.w*190,104,100,14,'#fff',7,3)+box(60+s.w*190,104,100*(1-s.a*sp.value),14,Y,7,3))
++strip(s.h,s.t,372,fast?1.5:6,cols)+txt('Who held the controller',20,360,24,'#fff','start')}}}
+
+/* priority */
+{const s={t:0,h:[],v:[],id:0},K={bike:{p:1,n:9,c:Y},bus:{p:3,n:3.2,c:B},amb:{p:5,n:2.2,c:R}},rule=$('p-rule'),nm={bike:'Bike',bus:'Bus',amb:'Ambulance'};
+const add=k=>{if(s.v.some(v=>v.k===k))return say('priority',nm[k]+' already here. Wait for it to finish.');s.v.push({k,q:0,id:s.id++,a:s.t,y:300});if(k!=='bike')say('priority',rule.checked?(k==='amb'?'Ambulance arrives. Everyone pulls over now.':s.v.some(v=>v.k==='amb')?'Bus arrives, but the ambulance still outranks it.':'Bus outranks the bike, so it goes ahead.'):nm[k]+' joins the back of the queue.')};
+add('bike');s.v[0].q=.3;say('priority','Bike rides alone. Send something urgent.');on('p-amb',()=>add('amb'));on('p-bus',()=>add('bus'));
+rule.addEventListener('input',()=>{s.cur=null;say('priority',rule.checked?'Urgent goes first again.':'Rule off. First come, first served.')});
+const car=(k,x,y)=>k==='bike'?at(x,y,1,cir(-26,-14,15,'#ddd',6)+cir(26,-14,15,'#ddd',6)+path('M-26-14L-6-40H16L26-14M-6-40L6-14H-26','none',R,6)+at(0,-26,.55,`<g>${bot(0,0,1,'ok',B)}</g>`)):
+k==='bus'?at(x,y,1,box(-62,-78,124,64,B,12)+[-50,-20,10].map(q=>box(q,-68,24,24,'#d6f0ff',4,3)).join('')+box(40,-68,16,24,'#d6f0ff',4,3)+cir(-34,-12,13,'#444')+cir(34,-12,13,'#444')):
+at(x,y,1,box(-56,-76,74,62,'#fff',10)+path('M18-58h22l18 24v20H18z','#fff')+box(26,-50,18,18,'#d6f0ff',4,3)+box(-29,-62,12,34,R,2,0)+box(-40,-51,34,12,R,2,0)+box(-10,-90,24,13,s.t%.5<.25?'#ff3b3b':'#4a8dff',5,3)+cir(-32,-12,13,'#444')+cir(34,-12,13,'#444'));
+sims.priority={step(dt){s.t+=dt;const r=s.cur=s.v.slice().sort((a,b)=>rule.checked?K[b.k].p-K[a.k].p||a.id-b.id:a.id-b.id)[0];
+if(r){if(r.w==null){r.w=s.t-dt-r.a;if(r.k==='amb')put('p-w',Math.max(0,r.w).toFixed(1)+' s')}r.q+=dt/K[r.k].n;log(s,r.k);put('p-r',nm[r.k]);
+if(r.q>=1){s.v=s.v.filter(v=>v!==r);const b=s.v.find(v=>v.k==='bike');if(r.k==='bike'){s.v.push({k:'bike',q:0,id:s.id++,a:s.t,y:300});if(s.v.length===1)say('priority','Bike finished. Next delivery starts.')}else if(b&&s.v.length===1)say('priority',`${nm[r.k]} done. Bike continues from ${Math.round(b.q*100)}%, not from zero.`)}}
+const b=s.v.find(v=>v.k==='bike');put('p-b',b?Math.round(b.q*100)+'%':'–');
+s.v.forEach(v=>{const ty=v===r?282:v.k==='bike'?346:v.k==='bus'?208:v.k==='amb'&&346;v.y+=(ty-v.y)*Math.min(1,dt*9)})},
+draw(){return box(0,0,600,420,'#8fd3f4',0,0)+cir(520,56,30,'#ffe27a',0)+`<ellipse cx="140" cy="220" rx="240" ry="100" fill="#8ccf74"/><ellipse cx="470" cy="230" rx="260" ry="90" fill="#7cc46c"/>`+box(0,190,600,230,'#66b65a',0,0)+tree(70,180,.9)+tree(545,186,.8)
++box(-10,226,620,72,'#6b6480',0,5)+path('M10 262H590','none','#fff4c2',4).replace('<path','<path stroke-dasharray="24 22"')
++path('M556 226v-86','none',I,6)+path('M556 142h-44l10 14l-10 14h44z',R)
++s.v.slice().sort((a,b)=>a.y-b.y).map(v=>car(v.k,60+v.q*470,v.y)+(v!==s.cur&&v.q>0?(v.k==='bus'?bubble(cl(60+v.q*470,90,510),v.y-92,'Paused '+Math.round(v.q*100)+'%',172):bubble(60+v.q*470+(v.q<.5?142:-142),v.y-4,'Paused '+Math.round(v.q*100)+'%',172)):'')).join('')
++strip(s.h,s.t,388,12,{bike:Y,bus:B,amb:R})+txt('Who had the road',20,380,24,I,'start')}}}
+
+/* marker */
+{const s={t:0,ph:'nap',a:1,b:[[],[]],r:0,c:0,n:0,ok:0,bad:0,i:0,j:0,bell:0,mode:true},one=$('m-one'),tp=$('m-temp'),N=20;
+const temp=()=>`Temp: ${(+tp.value).toFixed(1)} °C`,ver=()=>+tp.value<20?'It is Cold':+tp.value>30?'It is Hot':'It is Comfortable';
+const pen=(ch,col)=>{s.b[s.r][s.c]=[ch,col];if(++s.c>=N){s.c=0;s.r=1-s.r}};
+const start=()=>{s.mode=one.checked;s.A=temp();s.B=ver();s.i=s.j=0;s.c=0;if(s.mode){s.ph='chef';s.r=0;s.b[0]=[];say('marker','Chef holds the marker. Waiter sleeps.')}else{s.ph='fight';s.b=[[],[]];s.r=1;say('marker','Two markers. Both write at the same time.')}};
+const done=ok=>{s.n++;ok?s.ok++:s.bad++;put('m-n',s.n);put('m-ok',s.ok);put('m-bad',s.bad);s.ph='nap';s.a=0;say('marker',ok?'Both lines readable. Marker is back.':'Nobody can read this. Bring back the single marker.')};
+inp('m-temp',()=>put('m-out',(+tp.value).toFixed(1)+' °C'));one.addEventListener('input',()=>{s.ph='nap';s.a=9});
+let acc=0;
+sims.marker={step(dt){s.t+=dt;s.bell=Math.max(0,s.bell-dt);if(s.ph==='nap'){s.a+=dt;if(s.a>2.2)start();return}if(s.ph==='ding'){s.a+=dt;if(s.a>.9){s.ph='waiter';s.r=1;s.c=0;s.b[1]=[];say('marker','Waiter wakes, takes the marker, writes.')}return}
+acc+=dt;while(acc>.085){acc-=.085;if(s.ph==='chef'){if(s.i<s.A.length)pen(s.A[s.i++],C);else{s.ph='ding';s.a=0;s.bell=1.1;say('marker','Ding! Chef returns the marker and rings.');break}}
+else if(s.ph==='waiter'){if(s.j<s.B.length)pen(s.B[s.j++],Y);else{done(true);break}}
+else if(s.ph==='fight'){if(s.i<s.A.length)pen(s.A[s.i++],C);if(s.j<s.B.length)pen(s.B[s.j++],Y);if(s.i>=s.A.length&&s.j>=s.B.length){done(false);break}}}},
+draw(){const ch=s.ph==='chef'||s.ph==='fight',wa=s.ph==='waiter'||s.ph==='fight',f=s.ph==='fight'||(s.ph==='nap'&&!s.mode),sl=s.mode&&!wa&&s.ph!=='ding',mk=(x,y,r)=>at(x,y,1,box(-10,-34,20,46,C,4)+path('M-8-34L0-52L8-34z',I)+box(-10,12,20,18,R,4),`rotate(${r})`);
+return box(0,0,600,420,'#f0814b',0,0)+box(0,340,600,80,'#ffd994',0,5)+box(30,22,540,140,'#a4602f',12)+box(44,36,512,112,'#1f5c45',6,3)
++s.b.map((l,r)=>l.map((q,i)=>q?txt(q[0],64+i*25,82+r*46,34,q[1],'middle','m'):'').join('')).join('')
++bot(130,394,1.15,f?'angry':ch?'happy':'ok',B,{hat:1,up:ch})+bot(470,394,1.15,f?'angry':wa?'happy':s.ph==='ding'?'wow':sl?'sleep':'ok',G,{tie:1,up:wa})+(sl?zz(526,220,s.t):'')
++at(300,384,1,box(-40,-12,80,14,I,6,0)+path('M-34-12a34 34 0 0 1 68 0z',Y)+cir(0,-50,7,R)+(s.bell?path('M-52-44q-12 14 0 30M52-44q12 14 0 30','none','#fff',6):''),s.bell?`rotate(${Math.sin(s.t*50)*5})`:'')
++(s.ph==='chef'||f?mk(204,292,25):'')+(s.ph==='waiter'||f?mk(396,292,-25):'')+(!f&&s.ph!=='chef'&&s.ph!=='waiter'?mk(300,262,0):'')}}}
+
+/* door */
+{const s={t:0,hold:'c',left:6,flag:0,n:0,cnt:0,q:0,qa:0,ring:0,no:0};
+const ring=()=>{s.n++;s.ring=.35;if(s.flag)say('door',`Ring ${s.n}: ignored. The bell already says 1.`);else{s.flag=1;s.cnt++;say('door',s.hold?'Ring remembered. Blue waits for the key.':'Ring! Blue wakes up.')}};
+on('d-ring',ring);on('d-ten',()=>{s.q+=10});on('d-b',()=>{if(s.hold){s.no=1.4;say('door','No key on the hook. Green is refused, not queued.')}else{s.hold='g';s.left=4;say('door','Key was free. Green goes in and locks up.')}});say('door','Busy inside. Try ringing ten times.');
+sims.door={step(dt){s.t+=dt;s.ring=Math.max(0,s.ring-dt);s.no=Math.max(0,s.no-dt);if(s.q){s.qa+=dt;if(s.qa>.14){s.qa=0;s.q--;ring()}}
+if(s.hold){s.left-=dt;if(s.left<=0){s.hold=null;s.gap=.9;say('door','Door opens. Key goes back on the hook.')}}else if(s.gap>0)s.gap-=dt;else if(s.flag&&!s.q){s.flag=0;s.hold='b';s.left=4;say('door','Blue takes the key. Bell memory resets to 0.')}
+put('d-n',s.n);put('d-c',s.cnt);put('d-f',s.flag)},
+draw(){const h=s.hold;return box(0,0,600,420,'#f77f8e',0,0)+box(0,350,600,70,'#fbe7bd',0,5)
++box(212,66,176,290,'#7a3b24',8)+(h?box(228,82,144,274,'#d98a3d',4)+box(246,150,108,80,'#c67831',6,3)+box(246,246,108,90,'#c67831',6,3)+box(244,98,112,40,'#e2374a',6,3)+txt('BUSY',300,127,26,'#fff')+cir(356,226,9,Y):box(228,82,144,274,'#3b2142',4)+path('M228 82L196 104V372L228 356z','#d98a3d'))
++box(140,120,54,82,C,10)+cir(167,176,16,s.ring?'#ff3b3b':R)+cir(167,138,7,s.flag?'#3ddc84':'#a89f90',3)+(s.ring?path('M128 140q-12 20 0 42M206 140q12 20 0 42','none',Y,6):'')
++box(24,30,134,66,'#2a2145',10)+txt('Bell: '+s.flag,91,72,28,s.flag?'#7cf5d0':'#fff')
++box(420,30,156,84,'#fff',10)+(h?txt('Key taken',498,80,24):at(498,68,1,cir(-30,0,15,Y)+cir(-30,0,5,'#fff',3)+path('M-15 0H34M20 0v14M32 0v12','none',I,13)+path('M-15 0H34M20 0v14M32 0v12','none',Y,6)))
++(h==='b'?'':bot(96,398,1.1,s.ring?'angry':s.flag?'wow':'ok',B,{up:s.ring}))+(h==='g'?'':bot(500,398,1.1,s.no?'sad':'ok',G)+(s.no?bubble(496,176,'No key!',130):''))
++(h?box(228,370,144,16,'#fff',8,3)+box(228,370,144*cl(s.left/(h==='c'?6:4)),16,Y,8,3)+txt(h==='c'?'Someone':h==='b'?'Blue':'Green',300,410,24):'')}}}
+
+/* parking */
+{const cols=[R,G,Y,B,'#b06ae0','#ff8fb8'],cap=$('k-cap'),safe=$('k-safe'),s={t:0,x:0,ci:0},SX=i=>74+i*104;
+const spot=()=>{for(let i=0;i<+cap.value;i++)if(!s.c.some(c=>c.i===i))return i;return -1};
+const enter=()=>{let i=spot(),o=0;if(i<0){i=+cap.value-1;o=1}s.c.push({i,o,c:cols[s.ci++%6],x:-70,y:354,tx:SX(i)+o*30,ty:236+o*24,st:'go'});return o};
+const reset=()=>{s.c=[];s.n=+cap.value;s.race=null;s.boom=0;if(s.n>1){enter();s.n--}say('parking','Try “2 cars, same instant” when 1 spot is left.')};
+const refuse=(l=0)=>{s.x++;s.c.push({i:-1,c:cols[s.ci++%6],x:-70-l,y:354,tx:180,ty:354,st:'no'})};
+on('k-in',()=>{if(s.n>0){s.n--;if(enter()){s.boom=1;say('parking','Sign was wrong. Another crash.')}else say('parking',`Welcome. Number drops to ${s.n}.`)}else{refuse();say('parking','Sign says 0. Refused, no queue.')}});
+on('k-out',()=>{const c=s.c.find(c=>c.i>=0&&c.st==='in');if(!c)return say('parking','No parked car yet.');c.i=-1;c.st='out';c.tx=700;c.ty=354;s.n=Math.min(+cap.value,s.n+1);if(!s.c.some(q=>q.o&&q.i>=0))s.boom=0;say('parking',`One leaves. Number goes up to ${s.n}.`)});
+on('k-two',()=>{if(s.n<1)return say('parking','Sign says 0. Let one car leave first.');s.race={k:-1,a:.5,o:safe.checked?['A0','A1','A2','B0','B1','B2']:['A0','B0','A1','B1','A2','B2'],r:{},safe:safe.checked};['k-in','k-out','k-two','k-cap','k-safe'].forEach(i=>$(i).disabled=true);say('parking',s.race.safe?'Protected: one car finishes all three steps first.':'Unprotected: both cars read the same number.')});
+cap.addEventListener('input',()=>{put('k-o',cap.value);reset()});safe.addEventListener('input',()=>{if(s.race)return;reset();say('parking',safe.checked?'Fresh lot, number protected. Send 2 cars again.':'Fresh lot, number unprotected. Send 2 cars.')});reset();
+sims.parking={step(dt){s.t+=dt;const q=s.race;if(q){q.a+=dt;if(q.a>.75){q.a=0;q.k++;const o=q.o[q.k];if(o){const w=o[0],z=q.r[w]||(q.r[w]={k:0});if(o[1]==='0'){z.v=s.n;z.k=1}else if(z.v>0){if(o[1]==='1')z.k=2;else{z.k=3;s.n=z.v-1}}else z.k=4}
+else{const a=q.r.A.v>0,b=q.r.B.v>0;let o=0;if(a)o+=enter();if(b){o+=enter();s.c[s.c.length-1].x=-190}else refuse(130);s.race=null;['k-in','k-out','k-two','k-cap','k-safe'].forEach(i=>$(i).disabled=false);const real=+cap.value-s.c.filter(c=>c.i>=0).length;if(o){s.boom=1;say('parking','Both saw a free spot. Crash! Now turn protection on.')}else say('parking',s.n!==real?`Both parked, but the sign says ${s.n}. Really free: ${real}.`:b?'Both parked and the number is right.':'First car parks. Second reads 0 and leaves. No crash.')}}}
+s.c.forEach(c=>{const up=c.st==='go',ly=354;let gx=c.tx,gy=c.ty;if(up){if(Math.abs(c.x-c.tx)>2)gy=ly}else if(c.st==='out'&&c.y<ly-2)gx=c.x;const m=dt*330;c.x+=cl(gx-c.x,-m,m);c.y+=cl(gy-c.y,-m,m);if(Math.abs(c.x-c.tx)<2&&Math.abs(c.y-c.ty)<2){if(up)c.st='in';if(c.st==='no'){c.w=(c.w||0)+dt;if(c.w>.7){c.st='bye';c.tx=-140}}}});
+s.c=s.c.filter(c=>!((c.st==='out'&&c.x>690)||(c.st==='bye'&&c.x<-130)));put('k-n',s.n);put('k-r',Math.max(0,+cap.value-s.c.filter(c=>c.i>=0).length));put('k-x',s.x)},
+draw(){const q=s.race,n=+cap.value,car=c=>{const v=c.st==='in'||(c.st==='go'&&Math.abs(c.x-c.tx)<=2)||(c.st==='out'&&c.y<350);return at(c.x,c.y,1,v?box(-32,-52,64,104,c.c,18)+box(-24,-28,48,22,'#cfeeff',6,3)+box(-24,22,48,14,'#cfeeff',5,3):box(-52,-32,104,64,c.c,18)+box(8,-24,22,48,'#cfeeff',6,3)+box(-36,-24,14,48,'#cfeeff',5,3))+(c.st==='no'&&c.w?bubble(c.x+20,c.y-50,'Refused',130):'')};
+const line=(w,y,c)=>{const z=q.r[w]||{k:0},p=[['Read',z.k>0?z.v:''],['Minus 1',z.k===4?'stop':z.k>1?z.v-1:''],['Write',z.k===3?z.v-1:z.k===4?'stop':'']];return cir(34,y+22,14,c)+p.map((e,i)=>box(58+i*132,y,126,46,(z.k===4?i<1:z.k>i)?'#fff':'#dfe8d2',8,3)+txt(e[0],66+i*132,y+31,20,I,'start')+txt(e[1],176+i*132,y+32,22,'#c22f12','end')).join('')};
+return box(0,0,600,420,'#8ccf74',0,0)+tree(556,292,.7)+box(-10,302,620,104,'#6b6480',0,5)+box(16,168,n*104+12,140,'#6b6480',4,0)+Array.from({length:n+1},(_,i)=>path(`M${22+i*104} 172v128`,'none','#fff4c2',6)).join('')+Array.from({length:n},(_,i)=>txt(i+1,SX(i),250,40,'#8d86a3')).join('')
++path('M535 160v110','none',I,12)+box(480,24,110,140,'#22304a',12,5)+txt(s.n?'FREE':'FULL',535,64,28,'#fff')+txt(s.n,535,140,72,s.n?'#7cf5d0':'#ff7d61')
++s.c.map(car).join('')+(s.boom&&!q?at(SX(n-1)+24,190,1,path('M0-44L12-16L42-26L24 0L42 26L12 18L0 44L-12 18L-42 26L-24 0L-42-26L-12-16z','#ffd23f')+txt('!',0,14,40,'#c22f12')):'')+(q?line('A',18,cols[s.ci%6])+line('B',78,cols[(s.ci+1)%6]):txt(s.boom?'Two cars, one spot':'Who gets in?',22,56,32,I,'start'))}}}
+
+/* parcels */
+{const s={t:0,c:Array(50).fill(null),w:0,r:0,u:0,q:[],k:0,last:null,fl:0},cols=['#ff9d7d','#ffd23f','#8fc7ff','#d3b0ff','#8ee6bd'],enc=new TextEncoder();
+const send=m=>{const b=[...enc.encode(m)];if(!b.length)return say('parcel','Type something first.');const need=b.length+4;s.fl=.8;if(need>50-s.u){s.last=`Needs ${need}, free ${50-s.u}`;return say('parcel',`Refused: needs ${need} bytes, only ${50-s.u} left.`)}
+const col=cols[s.k++%5];[b.length,0,0,0].forEach(v=>{s.c[s.w]={v,l:1,col};s.w=(s.w+1)%50});b.forEach(v=>{s.c[s.w]={v:v>32&&v<127?String.fromCharCode(v):v===32?'␣':'•',col};s.w=(s.w+1)%50});s.u+=need;s.q.push({m,n:b.length});s.last=`${b.length} + 4 = ${need} bytes`;say('parcel',`Sent ${b.length} byte${b.length>1?'s':''}, paid for ${need}.`);nums()};
+const nums=()=>{const d=s.q.reduce((a,q)=>a+q.n,0);put('b-u',s.u+'/50');put('b-d',d);put('b-l',s.q.length*4)};
+on('b-send',()=>send($('b-txt').value));on('b-one',()=>send('A'));$('b-txt').addEventListener('keydown',e=>{if(e.key==='Enter')send(e.target.value)});
+on('b-get',()=>{const q=s.q.shift();if(!q){s.last='Empty';return say('parcel','Nothing here. Receiver keeps sleeping.')}for(let i=0;i<q.n+4;i++){s.c[s.r]=null;s.r=(s.r+1)%50}s.u-=q.n+4;s.last=`Got “${q.m}”`;s.fl=.8;say('parcel',`Oldest message came out first: “${q.m}”.`);nums()});
+send('A');send('HI');say('parcel','Two messages, 3 bytes of data, 11 bytes used.');
+sims.parcel={step(dt){s.t+=dt;s.fl=Math.max(0,s.fl-dt)},
+draw(){const e=!s.q.length;return box(0,0,600,420,'#4f9c80',0,0)+box(0,128,600,292,'#8a5636',0,5)+bot(64,122,.68,s.fl?'happy':'ok',B,{up:s.fl})+bot(536,122,.68,e?'sleep':'wow',G)+(e?zz(556,40,s.t):'')
++box(120,34,360,60,'#fff',14)+txt(s.last||'',300,74,s.last&&s.last.length>19?20:28)
++s.c.map((c,i)=>{const x=22+i%10*56,y=142+(i/10|0)*47;return box(x,y,52,42,c?(c.l?'#fff4d9':c.col):'#5e3820',6,3)+(c?(c.l?`<rect x="${x+2}" y="${y+32}" width="48" height="8" fill="${c.col}"/>`:'')+txt(c.v,x+26,y+(c.l?27:31),c.l?22:26,I,'middle','m'):'')}).join('')
++txt('Cream = label. Colour = your data.',300,406,24,'#fff')}}}
+
+/* tower */
+{const s={t:0,h:[],run:!calm,fans:[],a:0,rr:-1,boxes:0,on:Array(6).fill(0),ev:2.5,rest:0},sp=$('w-speed'),J=[{n:'Alarm',p:5,w:1.1,c:R},{n:'Sensors',p:3,w:.6,c:G},{n:'Screen',p:1,w:1.5,c:'#8fc7ff'},{n:'Report',p:1,w:1.5,c:Y}].map(j=>({...j,left:0}));J[2].left=1.5;J[3].left=1.5;
+const lit=i=>s.on[i]=1.2,li=$('w-six').children;
+on('w-heat',()=>{s.q=(s.q||0)+1;if(!J[0].left)J[0].left=J[0].w;lit(1);if(!s.run){s.run=true;put('w-pause','Pause')}say('tower','Heat alarm cuts in line. Other jobs freeze.')});
+on('w-pause',()=>{s.run=!s.run;put('w-pause',s.run?'Pause':'Play')});put('w-pause',s.run?'Pause':'Play');inp('w-speed',()=>put('w-out',sp.value+'×'));say('tower','A quiet night. Four jobs, one core.');
+const end=i=>{if(i===0){s.q--;lit(4);if(s.fans.length<2){s.fans.push(9);say('tower',`Fan ${s.fans.length} starts. ${2-s.fans.length} power spot${s.fans.length===1?'':'s'} left.`)}else say('tower','No power left. Third fan refused.');if(s.q>0)J[0].left=J[0].w}
+else if(i===1){lit(2);if(!J[2].left)J[2].left=J[2].w}else if(i===2)lit(3);else{lit(5);s.boxes=Math.min(4,s.boxes+1)}};
+sims.tower={step(d){for(let i=0;i<6;i++){s.on[i]=Math.max(0,s.on[i]-d);li[i].classList.toggle('on',s.on[i]>0)}if(!s.run)return;const dt=d*sp.value;s.t+=dt;s.ev+=dt;s.rest+=dt;s.fans=s.fans.map(f=>f-dt).filter(f=>f>0);
+if(s.ev>4){s.ev=0;if(!J[1].left)J[1].left=J[1].w}if(s.rest>5){s.rest=0;if(!J[3].left)J[3].left=J[3].w;s.boxes=Math.max(0,s.boxes-1)}
+const top=Math.max(0,...J.filter(j=>j.left).map(j=>j.p));let k=null;if(top){const c=J.map((j,i)=>i).filter(i=>J[i].left&&J[i].p===top);s.a+=dt;if(!c.includes(s.k)||(c.length>1&&s.a>.3)){if(c.length>1&&c.includes(s.k))lit(0);k=c[(c.indexOf(s.k)+1)%c.length];s.a=0}else k=s.k;J[k].left=Math.max(0,J[k].left-dt);log(s,k);if(!J[k].left)end(k)}else log(s,null);s.k=k},
+draw(){const al=J[0].left>0;return box(0,0,600,420,'#23225c',0,0)+[[40,40],[230,30],[290,90],[200,110],[20,150],[300,160],[570,20]].map(p=>cir(p[0],p[1],2.5,'#fff',0)).join('')+cir(262,62,26,'#ffeeb0',0)+box(0,268,600,152,'#2f7d55',0,0)
++path('M92 60L52 290M92 60L132 290M84 108H100M76 152h32M68 198h48M60 244h64M100 108L68 198M84 108L116 198M68 198L124 244M116 198L60 244','none','#e8e4f5',6)+cir(92,52,10,al&&s.t%.5<.25?'#ff3b3b':R)+path('M66 34q-14 18 0 38M118 34q14 18 0 38','none',Y,5)
++box(160,196,150,96,al?'#ff9d7d':'#b9b4e8',8)+box(152,180,166,22,'#6b63b5',6)+box(172,214,60,46,'#ffe27a',5)+bot(202,262,.32,al?'wow':'happy',B)
++[0,1].map(i=>at(260+i*34,238,1,cir(0,0,15,'#fff',3)+path('M-10 0H10M0-10V10','none',s.fans[i]?'#177a4c':'#a9a3c4',5),`rotate(${s.fans[i]?s.t*500%360:0})`)).join('')+Array.from({length:s.boxes},(_,i)=>box(164+i*34,294,28,22,'#d9a566',4,3)).join('')
++J.map((j,i)=>{const y=22+i*60,r=s.k===i;return box(338,y,246,50,r?'#fff':'#3d3b86',12,4)+cir(362,y+25,10,j.c,3)+txt(j.n,382,y+34,24,r?I:'#fff','start')+box(494,y+18,78,14,r?'#d9d5ea':'#29275f',7,0)+box(494,y+18,78*j.left/j.w,14,j.c,7,0)}).join('')
++strip(s.h,s.t,372,10,J.map(j=>j.c))+txt(s.k==null?'Core naps. Nothing to do.':'Core is doing: '+J[s.k].n,20,356,26,'#fff','start')}}}
+
+// header pictures, drawn in code so no image file is needed
+{const cap=(a,b,z=29)=>[a,b].map((l,i)=>`<text x="150" y="${42+i*34}" font-size="${z}" font-weight="700" text-anchor="middle" fill="${i?'#ffd23f':'#fff'}" stroke="${I}" stroke-width="7" stroke-linejoin="round" paint-order="stroke">${l}</text>`).join('');
+const bg=(a,b,y=250)=>box(0,0,300,340,a,0,0)+box(-6,y,312,350-y,b,0,4);
+const front=(x,y,c)=>at(x,y,1,box(-30,-14,14,20,'#444',4,3)+box(16,-14,14,20,'#444',4,3)+box(-30,-66,60,36,c,12)+box(-22,-58,44,22,'#cfeeff',5,3)+box(-38,-36,76,30,c,10)+box(-32,-28,14,10,'#fff4c2',3,2)+box(18,-28,14,10,'#fff4c2',3,2));
+const P={
+turns:()=>bg('#7a4fc9','#5b3799')+at(150,132,1.15,box(-52,-26,104,52,'#fff',24)+path('M-32-10v20M-42 0h20','none',I,7)+cir(24,8,8,R,3)+cir(38,-8,8,B,3))+bot(56,318,.8,'angry',R,{up:1})+bot(150,318,.8,'wow',G,{up:1})+bot(244,318,.8,'angry',Y,{up:1})+cap('3 siblings','1 controller'),
+priority:()=>bg('#8fd3f4','#66b65a',200)+tree(36,204,.8)+path('M110 344L150 200H230L330 344z','#6b6480')+at(214,262,1.1,box(-50,-104,100,92,'#fff',14)+box(-38,-90,76,34,'#d6f0ff',6,3)+box(-26,-122,24,18,'#ff3b3b',5,3)+box(2,-122,24,18,'#4a8dff',5,3)+box(-46,-46,92,12,R,0,0)+box(-40,-14,20,16,'#444',4,3)+box(20,-14,20,16,'#444',4,3))+bot(112,300,.95,'wow',B)+path('M112 262V292','none',R,8)+path('M66 262H158','none',I,14)+path('M66 262H158','none',R,6)+box(103,284,18,44,'#444',9,4)+cap('Last to arrive.','First to finish.'),
+marker:()=>bg('#f0814b','#ffd994')+box(42,92,216,86,'#a4602f',8)+box(50,100,200,70,'#1f5c45',4,3)+txt('TIetm pi:s',150,130,25,C,'middle','m')+txt('o°rCtable',150,160,25,Y,'middle','m')+at(150,262,1,box(-9,-30,18,42,C,4)+path('M-7-30L0-48L7-30z',I)+box(-9,12,18,16,R,4),'rotate(18)')+bot(66,318,.85,'angry',B,{hat:1,up:1})+bot(234,318,.85,'angry',G,{tie:1,up:1})+cap('Two writers.','Zero words.'),
+door:()=>bg('#f77f8e','#fbe7bd')+box(146,92,124,176,'#7a3b24',8)+box(158,104,100,164,'#d98a3d',4)+box(168,120,80,34,'#e2374a',6,3)+txt('BUSY',208,146,24,'#fff')+cir(244,200,7,Y)+box(94,122,36,60,C,8)+cir(112,162,11,'#ff3b3b')+path('M84 134q-10 16 0 34M140 134q8 16 0 34','none',Y,5)+bot(64,320,.88,'angry',B,{up:1})+cap('10 rings.','Only one counts.'),
+parking:()=>bg('#8fd3f4','#6b6480',210)+box(-6,160,312,52,'#7cc46c',0,4)+tree(60,184,.9)+tree(236,186,.9)+front(54,276,R)+front(150,300,G)+front(246,276,Y)+cap('3 cars. 2 spots.','Zero fights.'),
+parcel:()=>bg('#4f9c80','#ffd994')+bot(256,300,.62,'wow',B,{up:1})+box(70,250,96,56,R,8)+box(108,250,20,56,Y,0,3)+path('M118 250c-30-34-44 0 0 0c44 0 30-34 0 0','none',Y,8)+at(116,176,1,path('M-96 0L-64-46H100V46H-64z','#fff0d6')+cir(-62,0,7,'#8a5636',3)+txt('LABEL',20,14,40),'rotate(-4)')+cap('Send 1 byte.','Pay for 5.'),
+tower:()=>bg('#23225c','#2f7d55',260)+cir(230,124,24,'#ffeeb0',0)+[[30,110],[180,100],[150,170],[270,190],[24,200]].map(p=>cir(p[0],p[1],2.5,'#fff',0)).join('')+path('M92 128L54 300M92 128L130 300M80 180h24M70 226h44M60 270h64M104 180L70 226M80 180L114 226M70 226L124 270M114 226L60 270','none','#e8e4f5',6)+cir(92,120,9,R)+path('M68 104q-12 16 0 32M116 104q12 16 0 32','none',Y,5)+box(168,230,108,74,'#b9b4e8',8)+box(160,216,124,18,'#6b63b5',6)+box(188,246,68,44,'#ffe27a',5)+bot(222,290,.3,'happy',B)+cap('Nobody works here.','It never stops.',25)};
+for(const k in P)$('h-'+k).innerHTML=P[k]()}
+
+// run only what is on screen
+const vis=new Set(),ids=Object.keys(sims),paint=i=>{$('s-'+i).innerHTML=sims[i].draw()};
+ids.forEach(i=>{sims[i].step(.001);paint(i)});
+const seen=new IntersectionObserver(es=>es.forEach(e=>{const i=e.target.id.slice(2);e.isIntersecting?vis.add(i):vis.delete(i)}));
+ids.forEach(i=>seen.observe($('s-'+i)));
+let last=performance.now();const tick=n=>{const dt=Math.min(.1,(n-last)/1000);last=n;vis.forEach(i=>{sims[i].step(dt);paint(i)});requestAnimationFrame(tick)};requestAnimationFrame(tick);
+}
+</script>
+</body></html>
